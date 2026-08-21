@@ -173,6 +173,6 @@ export const createContentAction = createServerAction<
 1. **One service per file** — Keep each service function in its own file for clarity
 2. **Services are pure** — Services should not depend on Next.js Request/Response objects
 3. **Type safety** — Use TypeScript types consistently; leverage Zod for runtime validation
-4. **Error handling** — Use `APIError` from `@lib/exposers/api-error` for structured errors
+4. **Error handling** — Services throw shared errors from `@/lib/common/service-errors`; map them to `APIError` at the API/MCP boundary via `toAPIError`
 5. **Authentication** — Exposed actions use `createServerAction` / `allowedRoles` where appropriate; services are not required to call `getSession()` unless that service truly needs to assert identity itself
 6. **Reusability** — Services can call other services (e.g., `getContent` called by `createContent`); those helpers often have no action of their own

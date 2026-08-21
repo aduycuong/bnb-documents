@@ -15,21 +15,49 @@ CREATE EXTENSION IF NOT EXISTS pg_trgm;
 
 ### documents
 
-One row per source item. `doc_type` is format classification (website, news, social_post, etc.). Topic assignment is in `document_topics`.
+One row per ingested item. Topic assignment is in `document_topics`.
+
+**Source model (three levels — all required):**
+
+| Level | Column | Purpose | Examples |
+|-------|--------|---------|----------|
+| Category | `doc_type` | What kind of source | `website`, `news`, `social_post`, `blog` |
+| Instance | `source_key` + `source_name` | Which specific source within the category | `techcrunch.com` / "TechCrunch"; `twitter:elonmusk` / "@elonmusk" |
+| Item | `source_id` | External item id from the source (dedup) | Platform post id, article id — **not** a URL |
+
+`source_id` is unique only within a source: dedup uses `(doc_type, source_key, source_id)`. URLs and other canonical links belong in `metadata` (e.g. `metadata.url`).
+
+**`source_key` conventions:**
+
+- `website` — registrable domain: `example.com`
+- `news` — outlet slug: `vnexpress`, `reuters`
+- `social_post` — `{platform}:{handle}`: `twitter:handle`, `facebook:pageId`, `tiktok:@user`
+- `blog` — domain or feed id: `medium.com/@author`
 
 | Column | Type | Notes |
 |--------|------|-------|
 | id | UUID PK | `gen_random_uuid()` |
-| doc_type | TEXT | NOT NULL |
-| source_id | TEXT | External id / URL for dedup |
+| doc_type | TEXT | NOT NULL — source category |
+| source_key | TEXT | NOT NULL — stable id for the source instance within `doc_type` |
+| source_name | TEXT | NOT NULL — human-readable source label |
+| source_id | TEXT | NOT NULL — external item id (scoped to source, not a URL) |
 | title | TEXT | |
 | raw_content | TEXT | NOT NULL |
-| metadata | JSONB | Default `{}`, type-specific fields |
+| metadata | JSONB | Default `{}`, type-specific fields (url, author, …) |
 | embedding_status | TEXT | Default `pending` — `pending` \| `chunked` \| `failed` |
 | created_at | TIMESTAMPTZ | |
 | updated_at | TIMESTAMPTZ | Auto-updated via Drizzle `$onUpdate` on app updates |
 
-**Indexes:** unique partial on `(doc_type, source_id)` where `source_id IS NOT NULL`; GIN on metadata; partial on `embedding_status <> 'chunked'`.
+**Indexes:**
+
+| Index | Columns | Purpose |
+|-------|---------|---------|
+| `idx_documents_source` | UNIQUE `(doc_type, source_key, source_id)` | Dedup: same item from same source cannot be ingested twice |
+| `idx_documents_doc_type` | `(doc_type)` | Filter by source category |
+| `idx_documents_source_key` | `(doc_type, source_key)` | List documents from one source (e.g. all posts from a channel) |
+| `idx_documents_created_at` | `(created_at DESC)` | Recent-first feeds |
+| `idx_documents_metadata` | GIN `metadata jsonb_path_ops` | Filter by metadata keys/values |
+| `idx_documents_status` | `(embedding_status)` WHERE `<> 'chunked'` | Embedding job queue (pending/failed only) |
 
 ### chunks
 

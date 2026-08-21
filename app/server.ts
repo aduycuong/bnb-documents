@@ -1,6 +1,8 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { createUnkeyMiddleware } from "@/middleware/unkey";
+import { documentsRouter } from "@/app/routes/documents";
+import { handleMcpRequest } from "@/app/mcp-server";
 import type { AppVariables } from "@/types/hono";
 
 export function createApp(deps: { unkeyRootKey: string }) {
@@ -11,7 +13,7 @@ export function createApp(deps: { unkeyRootKey: string }) {
     cors({
       origin: "*",
       allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-      allowHeaders: ["Authorization", "Content-Type", "x-api-key"],
+      allowHeaders: ["Authorization", "Content-Type", "x-api-key", "mcp-session-id"],
     }),
   );
 
@@ -19,6 +21,9 @@ export function createApp(deps: { unkeyRootKey: string }) {
 
   const authed = new Hono<{ Variables: AppVariables }>();
   authed.use("*", createUnkeyMiddleware(deps.unkeyRootKey));
+
+  authed.route("/api/documents", documentsRouter);
+  authed.all("/mcp", handleMcpRequest);
 
   app.route("/", authed);
 

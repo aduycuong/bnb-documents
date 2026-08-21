@@ -23,7 +23,9 @@ export const documents = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom().notNull(),
     docType: text("doc_type").notNull(),
-    sourceId: text("source_id"),
+    sourceKey: text("source_key").notNull(),
+    sourceName: text("source_name").notNull(),
+    sourceId: text("source_id").notNull(),
     title: text("title"),
     rawContent: text("raw_content").notNull(),
     metadata: jsonb("metadata")
@@ -40,10 +42,13 @@ export const documents = pgTable(
       .$onUpdate(() => new Date()),
   },
   (table) => [
-    uniqueIndex("idx_documents_source")
-      .on(table.docType, table.sourceId)
-      .where(sql`${table.sourceId} IS NOT NULL`),
+    uniqueIndex("idx_documents_source").on(
+      table.docType,
+      table.sourceKey,
+      table.sourceId,
+    ),
     index("idx_documents_doc_type").on(table.docType),
+    index("idx_documents_source_key").on(table.docType, table.sourceKey),
     index("idx_documents_created_at").on(table.createdAt.desc()),
     index("idx_documents_metadata").using(
       "gin",
