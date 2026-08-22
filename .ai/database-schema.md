@@ -21,24 +21,37 @@ One row per ingested item. Topic assignment is in `document_topics`.
 
 | Level | Column | Purpose | Examples |
 |-------|--------|---------|----------|
-| Category | `doc_type` | What kind of source | `website`, `news`, `social_post`, `blog` |
-| Instance | `source_key` + `source_name` | Which specific source within the category | `techcrunch.com` / "TechCrunch"; `twitter:elonmusk` / "@elonmusk" |
+| Content type | `doc_type` | What kind of content the item is | `news`, `post`, `review`, `legal`, `comment`, `guide`, … |
+| Instance | `source_key` + `source_name` | Which platform/source the item came from | `techcrunch`, `tripadvisor`, `reddit:r/travel`, `facebook:pageId` |
 | Item | `source_id` | External item id from the source (dedup) | Platform post id, article id — **not** a URL |
+
+`doc_type` describes the **nature of the content**, not the platform. The same `doc_type` (e.g. `review`) can appear from many different platforms, each distinguished by its own `source_key`.
 
 `source_id` is unique only within a source: dedup uses `(doc_type, source_key, source_id)`. URLs and other canonical links belong in `metadata` (e.g. `metadata.url`).
 
-**`source_key` conventions:**
+**`doc_type` values (open set — extend as needed):**
 
-- `website` — registrable domain: `example.com`
-- `news` — outlet slug: `vnexpress`, `reuters`
-- `social_post` — `{platform}:{handle}`: `twitter:handle`, `facebook:pageId`, `tiktok:@user`
-- `blog` — domain or feed id: `medium.com/@author`
+| Value | Description |
+|-------|-------------|
+| `news` | News articles and press releases |
+| `post` | Social media posts, forum threads, blog entries |
+| `review` | User or editorial reviews (hotels, products, services, …) |
+| `legal` | Legal documents, terms of service, contracts, regulations |
+| `comment` | Comments or replies on other content |
+| `guide` | How-to guides, tutorials, FAQs |
+
+**`source_key` conventions (identifies the platform/outlet, not the content type):**
+
+- News/blog outlet slug: `vnexpress`, `reuters`, `techcrunch`
+- Review platform: `tripadvisor`, `booking`, `google_maps`
+- Social/forum: `{platform}:{handle_or_id}` — `reddit:r/travel`, `facebook:pageId`, `tiktok:@user`
+- Generic web: registrable domain — `example.com`
 
 | Column | Type | Notes |
 |--------|------|-------|
 | id | UUID PK | `gen_random_uuid()` |
-| doc_type | TEXT | NOT NULL — source category |
-| source_key | TEXT | NOT NULL — stable id for the source instance within `doc_type` |
+| doc_type | TEXT | NOT NULL — content type (`news`, `post`, `review`, `legal`, `comment`, `guide`, …) |
+| source_key | TEXT | NOT NULL — stable id for the platform/source the item came from |
 | source_name | TEXT | NOT NULL — human-readable source label |
 | source_id | TEXT | NOT NULL — external item id (scoped to source, not a URL) |
 | title | TEXT | |
@@ -53,8 +66,8 @@ One row per ingested item. Topic assignment is in `document_topics`.
 | Index | Columns | Purpose |
 |-------|---------|---------|
 | `idx_documents_source` | UNIQUE `(doc_type, source_key, source_id)` | Dedup: same item from same source cannot be ingested twice |
-| `idx_documents_doc_type` | `(doc_type)` | Filter by source category |
-| `idx_documents_source_key` | `(doc_type, source_key)` | List documents from one source (e.g. all posts from a channel) |
+| `idx_documents_doc_type` | `(doc_type)` | Filter by content type |
+| `idx_documents_source_key` | `(doc_type, source_key)` | List documents from one platform/source (e.g. all posts from a channel) |
 | `idx_documents_created_at` | `(created_at DESC)` | Recent-first feeds |
 | `idx_documents_metadata` | GIN `metadata jsonb_path_ops` | Filter by metadata keys/values |
 | `idx_documents_status` | `(embedding_status)` WHERE `<> 'chunked'` | Embedding job queue (pending/failed only) |
