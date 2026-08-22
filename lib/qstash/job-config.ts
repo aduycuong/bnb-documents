@@ -1,3 +1,5 @@
+import { processDocument } from "@/lib/documents/services/process-document";
+
 export type QstashJobHandlerContext = {
   userId?: string;
 };
@@ -17,4 +19,11 @@ export const qstashJobHandlers: Record<string, QstashJobHandler> = {
   "noop-job": async () => {
     // Intentionally empty: placeholder job handler.
   },
+
+  /**
+   * Triggered after a document is created.
+   * Scores quality dimensions and detects near-duplicates.
+   * Payload: { documentId: string }
+   */
+  "process-document": processDocument,
 };

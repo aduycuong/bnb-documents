@@ -5,6 +5,7 @@ import {
   tsvector,
 } from "@/db/pgvector";
 import {
+  boolean,
   foreignKey,
   index,
   integer,
@@ -33,6 +34,12 @@ export const documents = pgTable(
       .notNull()
       .default({}),
     embeddingStatus: text("embedding_status").notNull().default("pending"),
+    /** Weighted average of all scoring dimensions. Null until scored. */
+    qualityScore: real("quality_score"),
+    /** True when this document is a near-duplicate of another. */
+    isDuplicate: boolean("is_duplicate").notNull().default(false),
+    /** Points to the original document when isDuplicate is true. */
+    canonicalId: uuid("canonical_id"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -57,6 +64,12 @@ export const documents = pgTable(
     index("idx_documents_status")
       .on(table.embeddingStatus)
       .where(sql`${table.embeddingStatus} <> 'chunked'`),
+    index("idx_documents_quality_score").on(table.qualityScore),
+    index("idx_documents_is_duplicate").on(table.isDuplicate),
+    foreignKey({
+      columns: [table.canonicalId],
+      foreignColumns: [table.id],
+    }),
   ],
 );
 
@@ -91,6 +104,10 @@ export const chunks = pgTable(
     mediaMetadata: jsonb("media_metadata").$type<Record<string, unknown>>(),
     embeddingMultimodal: pgVector1024("embedding_multimodal"),
     topicSlugs: text("topic_slugs").array().default([]),
+    /** Denormalized from documents.quality_score for fast vector-search filtering. */
+    qualityScore: real("quality_score"),
+    /** Denormalized from documents.is_duplicate. Exclude duplicates from retrieval by default. */
+    isDuplicate: boolean("is_duplicate").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -117,6 +134,8 @@ export const chunks = pgTable(
       table.docType,
       table.publishedAt.desc(),
     ),
+    index("idx_chunks_quality_score").on(table.qualityScore),
+    index("idx_chunks_is_duplicate").on(table.isDuplicate),
   ],
 );
 
@@ -241,14 +260,33 @@ export const topicDigests = pgTable(
       .references(() => topics.id, { onDelete: "cascade" }),
     periodStart: timestamp("period_start", { withTimezone: true }).notNull(),
     periodEnd: timestamp("period_end", { withTimezone: true }).notNull(),
-    summary: text("summary").notNull(),
-    sourceChunkIds: uuid("source_chunk_ids").array().notNull(),
-    generatedAt: timestamp("generated_at", { withTimezone: true })
+    /** LLM-generated summary. Null until digest is generated. */
+    summary: text("summary"),
+    /** Chunk IDs used to generate the summary. */
+    sourceChunkIds: uuid("source_chunk_ids").array(),
+    generatedAt: timestamp("generated_at", { withTimezone: true }),
+    /** Number of non-duplicate documents in this period. */
+    docCount: integer("doc_count"),
+    /** Average quality_score of documents in this period. */
+    avgQualityScore: real("avg_quality_score"),
+    /**
+     * Precomputed trend signal: doc_count * avg_quality_score * recency_weight.
+     * Higher = more trending.
+     */
+    trendScore: real("trend_score"),
+    /** Rank within the same period (1 = hottest topic). Null until computed. */
+    trendRank: integer("trend_rank"),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
-      .defaultNow(),
+      .defaultNow()
+      .$onUpdate(() => new Date()),
   },
   (table) => [
     index("idx_topic_digests_topic").on(table.topicId, table.periodEnd.desc()),
+    index("idx_topic_digests_trend").on(
+      table.periodStart,
+      table.trendScore,
+    ),
   ],
 );
 

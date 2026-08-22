@@ -5,6 +5,7 @@ import {
   CreateFailedError,
   DuplicateError,
 } from "@/lib/common/service-errors";
+import { addJob } from "@/lib/qstash/services/add-job-service";
 import type { CreateDocumentParams, CreateDocumentResult } from "@/lib/documents/types";
 
 export async function createDocument(
@@ -42,6 +43,12 @@ export async function createDocument(
   if (!doc) {
     throw new CreateFailedError("document");
   }
+
+  await addJob({
+    jobName: "process-document",
+    payload: { documentId: doc.id },
+    userId: "system",
+  });
 
   return doc;
 }

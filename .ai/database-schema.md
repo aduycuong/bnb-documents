@@ -58,6 +58,9 @@ One row per ingested item. Topic assignment is in `document_topics`.
 | raw_content | TEXT | NOT NULL |
 | metadata | JSONB | Default `{}`, type-specific fields (url, author, …) |
 | embedding_status | TEXT | Default `pending` — `pending` \| `chunked` \| `failed` |
+| quality_score | REAL | Null until scored. Weighted average of all scoring dimensions (0–1). |
+| is_duplicate | BOOLEAN | Default `false`. True when near-duplicate of another document. |
+| canonical_id | UUID FK → documents | Points to the original document when `is_duplicate` is true. |
 | created_at | TIMESTAMPTZ | |
 | updated_at | TIMESTAMPTZ | Auto-updated via Drizzle `$onUpdate` on app updates |
 
@@ -71,6 +74,8 @@ One row per ingested item. Topic assignment is in `document_topics`.
 | `idx_documents_created_at` | `(created_at DESC)` | Recent-first feeds |
 | `idx_documents_metadata` | GIN `metadata jsonb_path_ops` | Filter by metadata keys/values |
 | `idx_documents_status` | `(embedding_status)` WHERE `<> 'chunked'` | Embedding job queue (pending/failed only) |
+| `idx_documents_quality_score` | `(quality_score)` | Filter/sort by quality |
+| `idx_documents_is_duplicate` | `(is_duplicate)` | Exclude duplicates from aggregate queries |
 
 ### chunks
 
@@ -94,9 +99,11 @@ RAG query table. `topic_slugs` is denormalized from `document_topics` (see ops d
 | media_metadata | JSONB | |
 | embedding_multimodal | VECTOR(1024) | Optional multimodal embedding |
 | topic_slugs | TEXT[] | Default `{}` |
+| quality_score | REAL | Denormalized from `documents.quality_score`. Used for fast vector-search filtering. |
+| is_duplicate | BOOLEAN | Default `false`. Denormalized from `documents.is_duplicate`. Exclude from retrieval by default. |
 | created_at | TIMESTAMPTZ | |
 
-**Indexes:** HNSW on `embedding` and partial HNSW on `embedding_multimodal`; GIN on `content_tsv`, `topic_slugs`, metadata.
+**Indexes:** HNSW on `embedding` and partial HNSW on `embedding_multimodal`; GIN on `content_tsv`, `topic_slugs`, metadata; B-tree on `quality_score`, `is_duplicate`.
 
 ### topics
 
@@ -145,7 +152,30 @@ Audit trail for auto-topic-creation jobs.
 
 ### topic_digests
 
-Precomputed LLM summaries per topic and time period.
+Precomputed LLM summaries and trend metrics per topic and time period.
+
+Trend fields (`doc_count`, `avg_quality_score`, `trend_score`, `trend_rank`) are computed by a scheduled job and may be present independently of the LLM summary.
+
+**Trend score formula:** `doc_count × avg_quality_score × recency_weight`
+where `recency_weight` decays per month (e.g. 1.0 this month, 0.8 previous month).
+`trend_rank` is `RANK() OVER (PARTITION BY period_start ORDER BY trend_score DESC)`.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| id | UUID PK | |
+| topic_id | UUID FK → topics | ON DELETE CASCADE |
+| period_start | TIMESTAMPTZ | |
+| period_end | TIMESTAMPTZ | |
+| summary | TEXT | LLM-generated summary. Null until generated. |
+| source_chunk_ids | UUID[] | Chunk IDs used for the summary. |
+| generated_at | TIMESTAMPTZ | When the LLM summary was generated. |
+| doc_count | INT | Non-duplicate document count in this period. |
+| avg_quality_score | REAL | Average quality_score of documents in this period. |
+| trend_score | REAL | Precomputed trend signal (higher = more trending). |
+| trend_rank | INT | Rank within the same period (1 = hottest topic). |
+| updated_at | TIMESTAMPTZ | Auto-updated when trend fields change. |
+
+**Indexes:** `(topic_id, period_end DESC)` for per-topic history; `(period_start, trend_score)` for leaderboard queries.
 
 ## Triggers & functions (manual)
 
