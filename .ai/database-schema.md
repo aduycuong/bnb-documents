@@ -59,7 +59,6 @@ One row per ingested item. Topic assignment is in `document_topics`.
 | metadata | JSONB | Default `{}`, type-specific fields (url, author, …) |
 | embedding_status | TEXT | Default `pending` — `pending` \| `chunked` \| `failed` |
 | quality_score | REAL | Null until scored. Weighted average of all scoring dimensions (0–1). |
-| is_duplicate | BOOLEAN | Default `false`. True when near-duplicate of another document. |
 | canonical_id | UUID FK → documents | Points to the original document when `is_duplicate` is true. |
 | created_at | TIMESTAMPTZ | |
 | updated_at | TIMESTAMPTZ | Auto-updated via Drizzle `$onUpdate` on app updates |
@@ -100,10 +99,9 @@ RAG query table. `topic_slugs` is denormalized from `document_topics` (see ops d
 | embedding_multimodal | VECTOR(1024) | Optional multimodal embedding |
 | topic_slugs | TEXT[] | Default `{}` |
 | quality_score | REAL | Denormalized from `documents.quality_score`. Used for fast vector-search filtering. |
-| is_duplicate | BOOLEAN | Default `false`. Denormalized from `documents.is_duplicate`. Exclude from retrieval by default. |
 | created_at | TIMESTAMPTZ | |
 
-**Indexes:** HNSW on `embedding` and partial HNSW on `embedding_multimodal`; GIN on `content_tsv`, `topic_slugs`, metadata; B-tree on `quality_score`, `is_duplicate`.
+**Indexes:** HNSW on `embedding` and partial HNSW on `embedding_multimodal`; GIN on `content_tsv`, `topic_slugs`, metadata; B-tree on `quality_score`.
 
 ### topics
 

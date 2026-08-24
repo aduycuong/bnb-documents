@@ -106,8 +106,6 @@ export const chunks = pgTable(
     topicSlugs: text("topic_slugs").array().default([]),
     /** Denormalized from documents.quality_score for fast vector-search filtering. */
     qualityScore: real("quality_score"),
-    /** Denormalized from documents.is_duplicate. Exclude duplicates from retrieval by default. */
-    isDuplicate: boolean("is_duplicate").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -135,7 +133,6 @@ export const chunks = pgTable(
       table.publishedAt.desc(),
     ),
     index("idx_chunks_quality_score").on(table.qualityScore),
-    index("idx_chunks_is_duplicate").on(table.isDuplicate),
   ],
 );
 

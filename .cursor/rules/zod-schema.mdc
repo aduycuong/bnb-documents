@@ -1,9 +1,7 @@
 ---
-name: zod-schema
 description: Zod schema conventions, including avoiding deprecated chained validators.
-globs: ["**/*.ts", "**/*.tsx"]
+alwaysApply: false
 ---
-
 # Zod Schema Rules
 
 These rules follow the Zod 4 changelog: https://zod.dev/v4/changelog
@@ -34,6 +32,11 @@ These rules follow the Zod 4 changelog: https://zod.dev/v4/changelog
 
 - Use the unified Zod 4 `{ error: "..." }` parameter instead of deprecated message-style parameters.
 - Example: `z.string().min(1, { error: "Required." })`.
+
+## ZodError Reporting
+
+- Use `error.issues` instead of deprecated `error.flatten()` or `error.format()`.
+- Example: `JSON.stringify(parsed.error.issues)`.
 
 ## New Schemas
 

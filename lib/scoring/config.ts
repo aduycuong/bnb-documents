@@ -13,19 +13,6 @@ export const SCORING_WEIGHTS = {
 export type ScoringDimensionKey = keyof typeof SCORING_WEIGHTS;
 
 /**
- * Cosine similarity threshold for near-duplicate detection.
- * Two documents are considered near-duplicates when the average
- * chunk-level similarity exceeds this value (0.95 = almost verbatim copy).
- */
-export const NEAR_DUPLICATE_THRESHOLD = 0.95;
-
-/**
- * Minimum number of matching chunk pairs required before marking a document
- * as a near-duplicate. Prevents false positives on very short content.
- */
-export const NEAR_DUPLICATE_MIN_MATCHES = 2;
-
-/**
  * Half-life in days for freshness scoring.
  * A document published exactly FRESHNESS_HALF_LIFE_DAYS ago receives a freshness score of 0.5.
  */

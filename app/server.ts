@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { createUnkeyMiddleware } from "@/middleware/unkey";
 import { documentsRouter } from "@/app/routes/documents";
+import { qstashCallbackRouter } from "@/app/routes/qstash-callback";
 import { handleMcpRequest } from "@/app/mcp-server";
 import type { AppVariables } from "@/types/hono";
 
@@ -18,6 +19,8 @@ export function createApp(deps: { unkeyRootKey: string }) {
   );
 
   app.get("/health", (c) => c.json({ ok: true }));
+
+  app.route("/api/qstash/callback", qstashCallbackRouter);
 
   const authed = new Hono<{ Variables: AppVariables }>();
   authed.use("*", createUnkeyMiddleware(deps.unkeyRootKey));
