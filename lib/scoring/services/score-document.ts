@@ -54,7 +54,7 @@ export async function scoreDocument(
       weight: SCORING_WEIGHTS.completeness,
     },
     freshness: {
-      score: scoreFreshness(doc.createdAt, doc.metadata),
+      score: scoreFreshness(doc.createdAt, doc.publishedAt),
       weight: SCORING_WEIGHTS.freshness,
     },
     relevance: {

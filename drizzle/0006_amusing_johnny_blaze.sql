@@ -1,0 +1,2 @@
+ALTER TABLE "documents" ADD COLUMN "published_at" timestamp with time zone;--> statement-breakpoint
+CREATE INDEX "idx_documents_published_at" ON "documents" USING btree ("published_at" DESC NULLS LAST);

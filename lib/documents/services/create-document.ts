@@ -37,6 +37,7 @@ export async function createDocument(
       title: params.title,
       rawContent: params.rawContent,
       metadata: params.metadata ?? {},
+      publishedAt: params.publishedAt ? new Date(params.publishedAt) : null,
     })
     .returning();
 

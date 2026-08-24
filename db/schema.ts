@@ -40,6 +40,8 @@ export const documents = pgTable(
     isDuplicate: boolean("is_duplicate").notNull().default(false),
     /** Points to the original document when isDuplicate is true. */
     canonicalId: uuid("canonical_id"),
+    /** When the content was originally published by the source (from meta.publishedAt). Null if unknown. */
+    publishedAt: timestamp("published_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -56,6 +58,7 @@ export const documents = pgTable(
     ),
     index("idx_documents_doc_type").on(table.docType),
     index("idx_documents_source_key").on(table.docType, table.sourceKey),
+    index("idx_documents_published_at").on(table.publishedAt.desc()),
     index("idx_documents_created_at").on(table.createdAt.desc()),
     index("idx_documents_metadata").using(
       "gin",

@@ -8,6 +8,8 @@ export const createDocumentBodySchema = z.object({
   title: z.string().optional(),
   rawContent: z.string().min(1),
   metadata: z.record(z.string(), z.unknown()).optional(),
+  /** ISO 8601 datetime: when the content was originally published by the source. */
+  publishedAt: z.iso.datetime().optional(),
 });
 
 export const updateDocumentBodySchema = z

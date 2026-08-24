@@ -57,10 +57,11 @@ One row per ingested item. Topic assignment is in `document_topics`.
 | title | TEXT | |
 | raw_content | TEXT | NOT NULL |
 | metadata | JSONB | Default `{}`, type-specific fields (url, author, …) |
-| embedding_status | TEXT | Default `pending` — `pending` \| `chunked` \| `failed` |
+| embedding_status | TEXT | Default `pending` — `pending` \| `chunked` \| `skipped` \| `failed` |
 | quality_score | REAL | Null until scored. Weighted average of all scoring dimensions (0–1). |
 | canonical_id | UUID FK → documents | Points to the original document when `is_duplicate` is true. |
-| created_at | TIMESTAMPTZ | |
+| published_at | TIMESTAMPTZ | When the content was originally published by the source (passed via `publishedAt` at ingest). Null if unknown. Used for freshness scoring and canonical record ordering (earlier-published = canonical). |
+| created_at | TIMESTAMPTZ | When the document was inserted into the DB. |
 | updated_at | TIMESTAMPTZ | Auto-updated via Drizzle `$onUpdate` on app updates |
 
 **Indexes:**
@@ -70,9 +71,10 @@ One row per ingested item. Topic assignment is in `document_topics`.
 | `idx_documents_source` | UNIQUE `(doc_type, source_key, source_id)` | Dedup: same item from same source cannot be ingested twice |
 | `idx_documents_doc_type` | `(doc_type)` | Filter by content type |
 | `idx_documents_source_key` | `(doc_type, source_key)` | List documents from one platform/source (e.g. all posts from a channel) |
-| `idx_documents_created_at` | `(created_at DESC)` | Recent-first feeds |
+| `idx_documents_published_at` | `(published_at DESC)` | Sort/filter by source publish date |
+| `idx_documents_created_at` | `(created_at DESC)` | Recent-first feeds by ingestion time |
 | `idx_documents_metadata` | GIN `metadata jsonb_path_ops` | Filter by metadata keys/values |
-| `idx_documents_status` | `(embedding_status)` WHERE `<> 'chunked'` | Embedding job queue (pending/failed only) |
+| `idx_documents_status` | `(embedding_status)` WHERE `<> 'chunked'` | Embedding job queue (`pending` / `failed` only — job queries must also exclude `skipped`) |
 | `idx_documents_quality_score` | `(quality_score)` | Filter/sort by quality |
 | `idx_documents_is_duplicate` | `(is_duplicate)` | Exclude duplicates from aggregate queries |
 

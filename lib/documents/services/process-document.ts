@@ -73,7 +73,7 @@ export async function processDocument(payload: unknown): Promise<void> {
   );
 
   // Step 3: near-duplicate check (pre-write — no chunks in DB yet)
-  const dupResult = await detectNearDuplicate({ documentId, embeddings: vectors, createdAt });
+  const dupResult = await detectNearDuplicate({ documentId, embeddings: vectors, publishedAt, createdAt });
   console.log(`[process-document] Near-duplicate check result: ${JSON.stringify(dupResult)}`);
 
   if (dupResult.hasMatch) {
@@ -83,7 +83,7 @@ export async function processDocument(payload: unknown): Promise<void> {
       // Current document is the newer duplicate — mark it and stop.
       await db
         .update(documents)
-        .set({ isDuplicate: true, canonicalId })
+        .set({ isDuplicate: true, canonicalId, embeddingStatus: "skipped" })
         .where(eq(documents.id, documentId));
 
       console.log(
@@ -97,7 +97,7 @@ export async function processDocument(payload: unknown): Promise<void> {
     // is the duplicate. Mark it and purge its chunks so only the canonical is indexed.
     await db
       .update(documents)
-      .set({ isDuplicate: true, canonicalId: documentId })
+        .set({ isDuplicate: true, canonicalId: documentId, embeddingStatus: "skipped" })
       .where(eq(documents.id, duplicateId!));
 
     await db.delete(chunks).where(eq(chunks.documentId, duplicateId!));
