@@ -50,6 +50,13 @@
       "when": 1787555226602,
       "tag": "0006_amusing_johnny_blaze",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1787560485954,
+      "tag": "0007_striped_boomer",
+      "breakpoints": true
     }
   ]
 }

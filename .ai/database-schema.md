@@ -107,7 +107,7 @@ RAG query table. `topic_slugs` is denormalized from `document_topics` (see ops d
 
 ### topics
 
-Admin-managed subject/industry taxonomy. Optional hierarchy via `parent_id`.
+Admin-managed subject/industry taxonomy. Optional hierarchy via `parent_id`. The LLM classifier can auto-create topics when no existing topic matches a document.
 
 | Column | Type | Notes |
 |--------|------|-------|
@@ -116,10 +116,13 @@ Admin-managed subject/industry taxonomy. Optional hierarchy via `parent_id`.
 | name | TEXT | |
 | parent_id | UUID FK → topics | |
 | description | TEXT | |
-| status | TEXT | Default `active` — `active` \| `pending_review` |
-| created_by | TEXT | Default `admin` |
+| verified | BOOLEAN | Default `false`. Admin sets `true` after reviewing the topic. |
+| created_by | TEXT | Default `admin`; `llm_classifier` for auto-created topics |
+| source_document_id | UUID FK → documents | Document that triggered auto-creation. Null for admin-created topics. ON DELETE SET NULL |
 | created_at | TIMESTAMPTZ | |
 | updated_at | TIMESTAMPTZ | Auto-updated via Drizzle `$onUpdate` on app updates |
+
+**Indexes:** `(parent_id)`, `(verified)`, `(source_document_id)`
 
 ### document_topics
 
@@ -132,23 +135,6 @@ LLM (or admin) assignments of documents to topics.
 | confidence | REAL | Default 1.0 |
 | assigned_by | TEXT | Default `llm_classifier` |
 | assigned_at | TIMESTAMPTZ | |
-
-### pending_classifications
-
-Documents the classifier could not match. Queue for auto-topic creation.
-
-| Column | Type | Notes |
-|--------|------|-------|
-| id | UUID PK | |
-| document_id | UUID UNIQUE FK | |
-| queued_at | TIMESTAMPTZ | |
-| expires_at | TIMESTAMPTZ | Default now + 30 days |
-| attempt_count | INT | Default 1 |
-| last_attempted | TIMESTAMPTZ | |
-
-### topic_creation_job_runs
-
-Audit trail for auto-topic-creation jobs.
 
 ### topic_digests
 

@@ -150,8 +150,14 @@ export const topics = pgTable(
     name: text("name").notNull(),
     parentId: uuid("parent_id"),
     description: text("description"),
-    status: text("status").notNull().default("active"),
+    /** Admin has reviewed this topic (LLM-created topics start false). */
+    verified: boolean("verified").notNull().default(false),
     createdBy: text("created_by").notNull().default("admin"),
+    /** Document that triggered auto-creation. Null for admin-created topics. */
+    sourceDocumentId: uuid("source_document_id").references(
+      () => documents.id,
+      { onDelete: "set null" },
+    ),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -166,7 +172,8 @@ export const topics = pgTable(
       foreignColumns: [table.id],
     }),
     index("idx_topics_parent").on(table.parentId),
-    index("idx_topics_status").on(table.status),
+    index("idx_topics_verified").on(table.verified),
+    index("idx_topics_source_document").on(table.sourceDocumentId),
   ],
 );
 
@@ -197,59 +204,6 @@ export const documentTopics = pgTable(
 
 export type DocumentTopic = typeof documentTopics.$inferSelect;
 export type NewDocumentTopic = typeof documentTopics.$inferInsert;
-
-export const pendingClassifications = pgTable(
-  "pending_classifications",
-  {
-    id: uuid("id").primaryKey().defaultRandom().notNull(),
-    documentId: uuid("document_id")
-      .notNull()
-      .unique()
-      .references(() => documents.id, { onDelete: "cascade" }),
-    queuedAt: timestamp("queued_at", { withTimezone: true })
-      .notNull()
-      .defaultNow(),
-    expiresAt: timestamp("expires_at", { withTimezone: true })
-      .notNull()
-      .default(sql`now() + interval '30 days'`),
-    attemptCount: integer("attempt_count").notNull().default(1),
-    lastAttempted: timestamp("last_attempted", { withTimezone: true })
-      .notNull()
-      .defaultNow(),
-  },
-  (table) => [
-    index("idx_pending_class_expires").on(table.expiresAt),
-    index("idx_pending_class_queued").on(table.queuedAt),
-  ],
-);
-
-export type PendingClassification =
-  typeof pendingClassifications.$inferSelect;
-export type NewPendingClassification =
-  typeof pendingClassifications.$inferInsert;
-
-export const topicCreationJobRuns = pgTable(
-  "topic_creation_job_runs",
-  {
-    id: uuid("id").primaryKey().defaultRandom().notNull(),
-    triggeredAt: timestamp("triggered_at", { withTimezone: true })
-      .notNull()
-      .defaultNow(),
-    pendingCount: integer("pending_count").notNull(),
-    topicsCreated: integer("topics_created").notNull().default(0),
-    docsClassified: integer("docs_classified").notNull().default(0),
-    docsRemaining: integer("docs_remaining").notNull().default(0),
-    notifiedAt: timestamp("notified_at", { withTimezone: true }),
-    notes: text("notes"),
-  },
-  (table) => [
-    index("idx_topic_job_runs_triggered").on(table.triggeredAt.desc()),
-  ],
-);
-
-export type TopicCreationJobRun = typeof topicCreationJobRuns.$inferSelect;
-export type NewTopicCreationJobRun =
-  typeof topicCreationJobRuns.$inferInsert;
 
 export const topicDigests = pgTable(
   "topic_digests",

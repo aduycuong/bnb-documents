@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { QUALITY_SCORE_THRESHOLD } from "@/lib/chunking/config";
 import { embedChunks } from "@/lib/chunking/services/embed-chunks";
 import { storeChunks } from "@/lib/chunking/services/store-chunks";
+import { classifyDocument } from "@/lib/classification/services/classify-document";
 import { scoreDocument } from "@/lib/scoring/services/score-document";
 import { detectNearDuplicate } from "@/lib/chunking/utils/detect-near-duplicate";
 
@@ -23,11 +24,12 @@ export type ProcessDocumentPayload = z.infer<
  * Steps:
  *   1. Validate payload.
  *   2. Score — compute quality_score across all dimensions.
+ *   3. Classify — assign topics via LLM, or auto-create a new topic when none match.
  *      If quality is below the threshold, stop — no chunks are written.
- *   3. Embed — split content by doc_type strategy and generate embeddings in memory.
- *   4. Near-duplicate check — compare embeddings against existing chunks before any
+ *   4. Embed — split content by doc_type strategy and generate embeddings in memory.
+ *   5. Near-duplicate check — compare embeddings against existing chunks before any
  *      DB write. If a duplicate is found, the document is marked and no chunks are written.
- *   5. Store — delete old chunks, insert new ones with quality_score denormalized,
+ *   6. Store — delete old chunks, insert new ones with quality_score denormalized,
  *      and mark embedding_status = 'chunked'.
  */
 export async function processDocument(payload: unknown): Promise<void> {
@@ -54,6 +56,28 @@ export async function processDocument(payload: unknown): Promise<void> {
     `[process-document] Scored document ${documentId}: ` +
       `quality=${scoreResult.qualityScore} | ${dimensionLog}`,
   );
+
+  // Step 2: topic classification
+  const classifyResult = await classifyDocument({ documentId });
+
+  const topicLog = classifyResult.assignments
+    .map(({ slug, confidence }) => `${slug}=${confidence.toFixed(2)}`)
+    .join(", ");
+
+  const createdLog = classifyResult.createdTopics
+    .map(({ slug, name }) => `${slug} (${name})`)
+    .join(", ");
+
+  if (classifyResult.createdTopics.length > 0) {
+    console.log(
+      `[process-document] Classified document ${documentId}: ` +
+        `created topics=[${createdLog}]`,
+    );
+  } else {
+    console.log(
+      `[process-document] Classified document ${documentId}: topics=[${topicLog}]`,
+    );
+  }
 
   if (scoreResult.qualityScore < QUALITY_SCORE_THRESHOLD) {
     console.log(

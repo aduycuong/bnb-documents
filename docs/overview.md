@@ -14,5 +14,5 @@ Agents can then:
 
 1. **Collect** — Periodically ingest raw content from many sources into one unified dataset.
 2. **Score** — Rate each item for quality so low-value, duplicate, or noisy content can be filtered out.
-3. **Classify** — Assign each item to one or more admin-managed topics; unmatched items queue for later review or auto-topic creation.
+3. **Classify** — Assign each item to existing topics, or auto-create a new topic when none match.
 4. **Serve** — Let research AI agents search, filter, and read the scored, classified content.
